@@ -3,7 +3,7 @@
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import moment from 'moment';
-import { getDb } from '@/utils/dbConfig';
+import { getDb, ensureDatabaseSchema } from '@/utils/dbConfig';
 import { Budgets, Expenses } from '@/utils/schema';
 
 // Preserve existing email-based budget ownership, but derive the verified
@@ -18,6 +18,7 @@ async function owner() {
     if (user?.id !== userId || email?.verification?.status !== 'verified') {
         throw new Error('A verified primary email is required.');
     }
+    await ensureDatabaseSchema();
     return email.emailAddress;
 }
 

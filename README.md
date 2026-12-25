@@ -36,10 +36,11 @@ A personal budgeting and expense-tracking app built with the Next.js App Router,
 
 ## Architecture
 
-Unlike a typical client/server split with a dedicated API layer, data access currently happens directly from client components:
+Database operations are executed only inside authenticated server actions:
 
 ```
 React Client Component ('use client')
+    -> Clerk-authenticated Server Action
     -> Drizzle ORM query (db.select / .insert / .update / .delete)
     -> Neon serverless Postgres
 ```
@@ -57,7 +58,7 @@ Request
     -> useUser() reads { user, isSignedIn } in any client component
 ```
 
-There is no dedicated API route or service layer yet — see **Known Limitations** below.
+The read-only /api/health endpoint reports database readiness without exposing credentials or private data. The first authenticated dashboard request initializes missing tables in an empty database using the same schema as database/setup.sql.
 
 ## Folder Structure
 
@@ -147,7 +148,7 @@ App: http://localhost:3000
 
 1. Import the GitHub repository using the Next.js framework preset.
 2. Set the environment variables listed above (Production and Preview as needed), plus `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dashboard` and `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/dashboard`. Do **not** prefix the database secret with `NEXT_PUBLIC_`.
-3. In the Neon SQL Editor, run [database/setup.sql](database/setup.sql) against the database used by `DATABASE_URL` (or run `npm run db:push` locally after configuring `.env.local`).
+3. The first authenticated dashboard request initializes any missing tables if the configured role has DDL permission. Alternatively, run [database/setup.sql](database/setup.sql) in Neon SQL Editor. Existing rows are preserved.
 4. Deploy, then sign in and create a budget and expense to verify the database connection.
 
 If an earlier deployment exposed the database URL to the browser, rotate the Neon database credentials, update `DATABASE_URL`, and remove `NEXT_PUBLIC_DATABASE_URL` from Vercel.
