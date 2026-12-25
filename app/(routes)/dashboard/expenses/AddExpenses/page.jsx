@@ -3,9 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import React, { useState } from 'react'
 import { toast } from 'sonner';
-import { db } from '@/utils/dbConfig';
-import { Expenses } from '@/utils/schema';
-import moment from 'moment/moment';
+import { createExpense } from '../../actions';
 
 function AddExpenses({budgets,budgetId,refreshData}) {
 
@@ -14,29 +12,22 @@ function AddExpenses({budgets,budgetId,refreshData}) {
 
  
 
-    const addNewExpense=async()=>{
-        const result = await db.insert(Expenses).values({
-            name:name,
-            amount:amount,
-            budgetId:budgetId,
-            createdAt: moment().format('DD/MM/YYYY'),
-        }).returning({insertedId:Expenses.id});
-
-        setAmount('');
-        setName('');
-
-       
-
-        if(result){
-            if(budgets?.totalSpend + amount > budgets?.amount){
-                toast('New Expense Added! You Clearly Overspent!!')
-            }else{
-                toast('New Expense Added!')
+    const addNewExpense = async () => {
+        try {
+            const result = await createExpense(budgetId, { name, amount });
+            if (!result) {
+                toast.error('Budget not found.');
+                return;
             }
-            refreshData();
+            const overspent = Number(budgets?.totalSpend ?? 0) + Number(amount) > Number(budgets?.amount);
+            setAmount('');
+            setName('');
+            toast.success(overspent ? 'Expense added! You exceeded your budget.' : 'New Expense Added!');
+            refreshData?.();
+        } catch {
+            toast.error('Unable to add expense. Enter a valid name and positive amount.');
         }
-    }
-    
+    };
 
     return (
         <div className='border-2 border-primary p-5 rounded-lg'>
@@ -61,7 +52,7 @@ function AddExpenses({budgets,budgetId,refreshData}) {
                 />
             </div>
             <Button
-                disabled={!(name && amount)}
+                disabled={!(budgetId && name && amount)}
                 onClick={addNewExpense}
                 className='mt-3 w-full'>
                 Add New Expense

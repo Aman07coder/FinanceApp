@@ -1,10 +1,9 @@
 'use client'
 import { useUser } from '@clerk/nextjs'
 import React, { useEffect, useState } from 'react'
+import { listBudgets, listExpenses } from './actions';
+import { toast } from 'sonner';
 import CardInfo from './_components/CardInfo'
-import { db } from '@/utils/dbConfig';
-import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
-import { Budgets, Expenses } from '@/utils/schema';
 import BarChartDash from './_components/BarChartDash';
 import BudgetItem from './budgets/_components/BudgetItem';
 import ExpenseListTable from './expenses/_components/ExpenseListTable';
@@ -25,40 +24,23 @@ function Dashboard() {
     }, [user]);
 
 
-    const getAllExpenses=async()=>{
-                const result = await db.select({
-                    id:Expenses.id,
-                    name:Expenses.name,
-                    amount:Expenses.amount,
-                    createdAt:Expenses.createdAt,
-                }).from(Budgets)
-                .rightJoin(Expenses,eq(Budgets.id,Expenses.budgetId))
-                .where(eq(Budgets.createdBy,user?.primaryEmailAddress.emailAddress))
-                .orderBy(desc(Expenses.id));
-                setExpensesList(result);
-    }   
-    
+    const getAllExpenses = async () => {
+        try {
+            setExpensesList(await listExpenses());
+        } catch {
+            toast.error('Unable to load expenses.');
+        }
+    };
 
     const getBudgetList = async () => {
-           setLoading(true); 
-           try {
-               const result = await db.select({
-                   ...getTableColumns(Budgets),
-                   totalSpend: sql`sum(${Expenses.amount})`.mapWith(Number),
-                   totalItem: sql`count(${Expenses.id})`.mapWith(Number),
-               }).from(Budgets)
-                   .leftJoin(Expenses, eq(Budgets.id, Expenses.budgetId))
-                   .where(eq(Budgets.createdBy, user?.primaryEmailAddress?.emailAddress))
-                   .groupBy(Budgets.id)
-                   .orderBy(desc(Budgets.id));
-
-               setBudgetList(result);
-              
-           } catch (error) {
-               console.error('Error fetching budgets:', error);
-           } finally {
-               setLoading(false); // Stop loading
-           }
+        setLoading(true);
+        try {
+            setBudgetList(await listBudgets());
+        } catch {
+            toast.error('Unable to load budgets.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -70,7 +52,7 @@ function Dashboard() {
             <div className='grid grid-cols-1 md:grid-cols-3 mt-2 gap-2'>
                 <div className='md:col-span-2 '>
                     <BarChartDash budgetList={budgetList} />
-                    <ExpenseListTable expensesList={expensesList} refreshData={()=>getBudgetList()} />
+                    <ExpenseListTable expensesList={expensesList} refreshData={() => { getBudgetList(); getAllExpenses(); }} />
                 </div>
                 <div >
                     <h2 className='font-bold text-lg '>Latest Budgets</h2>

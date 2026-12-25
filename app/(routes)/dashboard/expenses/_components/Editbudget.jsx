@@ -13,12 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from '@/components/ui/Button';
 import EmojiPicker from 'emoji-picker-react';
-import { useUser } from '@clerk/nextjs';
-import { db } from '@/utils/dbConfig';
-import { Budgets } from '@/utils/schema';
+import { updateBudget } from '../../actions';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
-import { eq } from 'drizzle-orm';
 
 function Editbudget({budgetInfo,refreshData}) {
    
@@ -26,7 +23,6 @@ function Editbudget({budgetInfo,refreshData}) {
     const [openEmojiPicker, setOpenEmojiPicker] = useState(false);
     const [name, setName] = useState();
     const [amount, setAmount] = useState();
-    const { user } = useUser();
 
     useEffect(() => {
         setEmojiIcon(budgetInfo?.icon || "😊");
@@ -34,20 +30,19 @@ function Editbudget({budgetInfo,refreshData}) {
         setAmount(budgetInfo?.amount || "");
     }, [budgetInfo]);
 
-    const onUpdateBudget = async()=>{
-        const result = await db.update(Budgets)
-        .set({
-            name: name,
-            amount: amount,
-            createdBy: user?.primaryEmailAddress?.emailAddress,
-            icon: emojiIcon,
-        }).where(eq(Budgets.id,budgetInfo?.id))
-        .returning();
-        if(result){
+    const onUpdateBudget = async () => {
+        try {
+            const result = await updateBudget(budgetInfo?.id, { name, amount, icon: emojiIcon });
+            if (!result) {
+                toast.error('Budget not found.');
+                return;
+            }
             refreshData();
-            toast('Budget Updated Successfully!')
+            toast.success('Budget Updated Successfully!');
+        } catch {
+            toast.error('Unable to update budget. Enter a valid name and positive amount.');
         }
-    }
+    };
 
   return (
     <div>
@@ -104,7 +99,7 @@ function Editbudget({budgetInfo,refreshData}) {
                     <DialogFooter className="sm:justify-start">
                         <DialogClose asChild>
                                 <Button
-                                    disabled={!(name||amount)}
+                                    disabled={!(budgetInfo?.id && name && amount)}
                                     onClick={onUpdateBudget}
                                     className='mt-5 w-full'>
                                     Update Budget

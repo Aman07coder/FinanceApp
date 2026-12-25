@@ -1,8 +1,6 @@
 'use client'
-import { db } from '@/utils/dbConfig'
-import { Budgets ,Expenses } from '@/utils/schema'
+import { getBudgetDetails, removeBudget } from '../../actions';
 import React, { useEffect, useState } from 'react'
-import { desc, eq, getTableColumns, sql } from 'drizzle-orm'
 import { useUser } from '@clerk/nextjs'
 import BudgetItem from '../../budgets/_components/BudgetItem'
 import { use } from 'react'
@@ -38,54 +36,43 @@ function ExpensesScreen({params}) {
 
     useEffect(()=>{
         user&&getBudgetInfo();
-    },[user]);
+    },[user, unwrappedParams.id]);
 
     const getBudgetInfo = async () => {
         setLoading(true);
         try {
-            const result = await db.select({
-                ...getTableColumns(Budgets),
-                totalSpend: sql`sum(${Expenses.amount})`.mapWith(Number),
-                totalItem: sql`count(${Expenses.id})`.mapWith(Number),
-            }).from(Budgets)
-                .leftJoin(Expenses, eq(Budgets.id, Expenses.budgetId))
-                .where(eq(Budgets.createdBy, user?.primaryEmailAddress?.emailAddress))
-                .where(eq(Budgets.id,unwrappedParams?.id))
-                .groupBy(Budgets.id)
-
-                setBudgetInfo(result[0]);
-                getExpensesList();
-
-        } catch (error) {
-            console.error('Error fetching budgets:', error);
-        } finally{
+            const result = await getBudgetDetails(unwrappedParams.id);
+            setBudgetInfo(result?.budget);
+            setExpensesList(result?.expenses ?? []);
+        } catch {
+            setBudgetInfo(undefined);
+            setExpensesList([]);
+            toast.error('Unable to load budget.');
+        } finally {
             setLoading(false);
         }
+    };
+
+    const deleteBudget = async () => {
+        try {
+            const result = await removeBudget(unwrappedParams.id);
+            if (!result) {
+                toast.error('Budget not found.');
+                return;
+            }
+            toast.success('Budget deleted successfully!');
+            route.replace('/dashboard/budgets');
+        } catch {
+            toast.error('Unable to delete budget.');
+        }
+    };
+
+    if (!loading && !budgetInfo) {
+        return <div className='p-5'>Budget not found. <Button onClick={() => route.replace('/dashboard/budgets')}>Back to budgets</Button></div>;
     }
-
-    const getExpensesList=async()=>{
-            const result = await db.select().from(Expenses)
-            .where(eq(Expenses.budgetId,unwrappedParams?.id))
-            .orderBy(desc(Expenses.id));
-            setExpensesList(result);
-    }   
-
-    const deleteBudget=(async()=>{
-        const delExpenseResult = await db.delete(Expenses)
-        .where(eq(Expenses.budgetId,unwrappedParams?.id))
-        .returning();
-            let result = null;
-        if(delExpenseResult){
-            result = await db.delete(Budgets)
-            .where(eq(Budgets.id,unwrappedParams?.id))
-            .returning();
-        }
-
-        if(result){
-            toast('Budget Deleted Succesfully!');
-            route.replace('/dashboard/budgets'); 
-        }
-    })
+    if (loading && !budgetInfo) {
+        return <div className='p-5'>Loading budget...</div>;
+    }
 
         return (
             <div className='p-5'>

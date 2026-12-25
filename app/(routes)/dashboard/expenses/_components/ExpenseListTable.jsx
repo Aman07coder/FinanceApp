@@ -1,22 +1,24 @@
-import { db } from '@/utils/dbConfig'
-import { Expenses } from '@/utils/schema'
-import { eq } from 'drizzle-orm'
+'use client'
+import { removeExpense } from '../../actions';
 import { Trash } from 'lucide-react'
 import React from 'react'
 import { toast } from 'sonner'
 
 function ExpenseListTable({expensesList,refreshData}) {
 
-    const deleteExpense=(async(expenses)=>{
-        const result = await db.delete(Expenses)
-        .where(eq(Expenses.id,expenses.id))
-        .returning();
-
-        if(result){
-            toast('Expense Deleted Succesfully!')
+    const deleteExpense = async (expense) => {
+        try {
+            const result = await removeExpense(expense.id);
+            if (!result) {
+                toast.error('Expense not found.');
+                return;
+            }
+            toast.success('Expense deleted successfully!');
             refreshData();
+        } catch {
+            toast.error('Unable to delete expense.');
         }
-    })
+    };
 
   return (
     <div className='mt-3  shadow-md max-h-[400px]  '> 

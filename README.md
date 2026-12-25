@@ -117,6 +117,8 @@ Install dependencies:
 npm install
 ```
 
+Copy `.env.example` to `.env.local` and fill in your Neon connection string and Clerk keys. Keep real credentials out of Git.
+
 Set up the database schema:
 
 ```
@@ -135,11 +137,20 @@ App: http://localhost:3000
 
 | Variable | Description | Example |
 |---|---|---|
-| `NEXT_PUBLIC_DATABASE_URL` | Postgres/Neon connection string | `postgresql://user:pass@host/db` |
+| `DATABASE_URL` | Server-only Neon/Postgres connection string | `postgresql://user:pass@host/db?sslmode=require` |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key | `pk_test_...` |
 | `CLERK_SECRET_KEY` | Clerk secret key | `sk_test_...` |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Sign-in route | `/sign-in` |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Sign-up route | `/sign-up` |
+
+## Deploying to Vercel
+
+1. Import the GitHub repository using the Next.js framework preset.
+2. Set the environment variables listed above (Production and Preview as needed), plus `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dashboard` and `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/dashboard`. Do **not** prefix the database secret with `NEXT_PUBLIC_`.
+3. In the Neon SQL Editor, run [database/setup.sql](database/setup.sql) against the database used by `DATABASE_URL` (or run `npm run db:push` locally after configuring `.env.local`).
+4. Deploy, then sign in and create a budget and expense to verify the database connection.
+
+If an earlier deployment exposed the database URL to the browser, rotate the Neon database credentials, update `DATABASE_URL`, and remove `NEXT_PUBLIC_DATABASE_URL` from Vercel.
 
 ## Database Schema
 
@@ -151,7 +162,7 @@ App: http://localhost:3000
 | `name` | varchar(255) | Budget name |
 | `amount` | varchar(20) | Budget cap — stored as text (see Known Limitations) |
 | `icon` | varchar(255) | Emoji, stored as a string |
-| `createdBy` | varchar(255) | Owner's Clerk email — no separate Users table |
+| `createdBy` | varchar(255) | Owner's verified Clerk email — no separate Users table |
 
 **Expenses**
 
@@ -177,12 +188,10 @@ App: http://localhost:3000
 
 ## Known Limitations / Roadmap
 
-- **DB calls run client-side.** `dbConfig.jsx` uses `NEXT_PUBLIC_DATABASE_URL`, which inlines the connection string into the browser bundle. Planned fix: move all reads/writes into Server Actions and use a server-only env variable.
-- **Missing `and()` on a scoped query.** The single-budget page chains two `.where()` calls instead of combining them with Drizzle's `and()`, which drops the ownership filter. Needs a fix to prevent viewing another user's budget by ID.
-- **String/number mismatch in the overspend check.** Expense amount comes from the input as a string and is compared without casting to `Number`, which can produce incorrect results.
+- Database operations are authenticated Server Actions; ownership is derived from the verified Clerk email on the server. Existing email-based ownership is preserved. Changing your primary email requires a data migration.
+
 - **Inconsistent amount types.** `Budgets.amount` is `varchar` while `Expenses.amount` is `numeric` — planned migration to `numeric` on both.
 - **`createdAt` is a formatted string, not a timestamp**, which limits sorting and date-range filtering. Planned migration to a proper `timestamp` column.
-- No dedicated API route or service layer yet — data access is currently embedded in client components.
 - No automated test suite yet.
 
 ## Testing

@@ -14,9 +14,7 @@ import { Input } from "@/components/ui/input";
 import EmojiPicker from 'emoji-picker-react';
 import { toast} from "sonner";
 import { Button } from '@/components/ui/Button';
-import { useUser } from '@clerk/nextjs';
-import { db } from '@/utils/dbConfig';
-import { Budgets } from '@/utils/schema';
+import { createBudget } from '../../actions';
 
 function CreateBudget({refreshData}) {
     const [emojiIcon, setEmojiIcon] = useState('😊');
@@ -24,21 +22,14 @@ function CreateBudget({refreshData}) {
     const [name, setName] = useState();
     const [amount, setAmount] = useState();
 
-    const { user } = useUser();
 
     const onCreateBudget = async () => {
-        const result = await db.insert(Budgets)
-            .values({
-                name: name,
-                amount: amount,
-                createdBy: user?.primaryEmailAddress?.emailAddress,
-                icon: emojiIcon,
-            })
-            .returning({ insertedId:Budgets.id });
-
-        if(result){
-            refreshData()
-            toast('New Budget Created!');
+        try {
+            await createBudget({ name, amount, icon: emojiIcon });
+            refreshData();
+            toast.success('New Budget Created!');
+        } catch {
+            toast.error('Unable to create budget. Enter a valid name and positive amount.');
         }
     };
 
