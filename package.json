@@ -5,12 +5,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node database/init.mjs --vercel-production && next build",
     "start": "next start",
     "lint": "next lint",
     "db:push": "npx drizzle-kit push",
     "db:studio": "npx drizzle-kit studio",
-    "db:generate": "npx drizzle-kit generate"
+    "db:generate": "npx drizzle-kit generate",
+    "db:init": "node database/init.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "6.39.12",

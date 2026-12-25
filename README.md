@@ -148,7 +148,7 @@ App: http://localhost:3000
 
 1. Import the GitHub repository using the Next.js framework preset.
 2. Set the environment variables listed above (Production and Preview as needed), plus `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dashboard` and `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/dashboard`. Do **not** prefix the database secret with `NEXT_PUBLIC_`.
-3. The first authenticated dashboard request initializes any missing tables if the configured role has DDL permission. Alternatively, run [database/setup.sql](database/setup.sql) in Neon SQL Editor. Existing rows are preserved.
+3. The production build and first authenticated dashboard request initialize any missing tables if the configured role has DDL permission. Alternatively, run [database/setup.sql](database/setup.sql) in Neon SQL Editor. Existing rows are preserved.
 4. Deploy, then sign in and create a budget and expense to verify the database connection.
 
 If an earlier deployment exposed the database URL to the browser, rotate the Neon database credentials, update `DATABASE_URL`, and remove `NEXT_PUBLIC_DATABASE_URL` from Vercel.
@@ -184,6 +184,7 @@ If an earlier deployment exposed the database URL to the browser, rotate the Neo
 | `npm run start` | Run the production build |
 | `npm run lint` | Run Next.js lint |
 | `npm run db:push` | Push the Drizzle schema to the database |
+| `npm run db:init` | Add missing tables without replacing existing records (DATABASE_URL required) |
 | `npm run db:studio` | Open Drizzle Studio |
 | `npm run db:generate` | Generate Drizzle migration files |
 
